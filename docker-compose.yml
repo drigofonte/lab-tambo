@@ -55,7 +55,7 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
-      - "8261:3000"
+      - "127.0.0.1:8261:3000"
     environment:
       - PORT=3000
       - NODE_ENV=production
@@ -88,7 +88,7 @@ services:
     env_file:
       - ./docker.env
     ports:
-      - "8260:3000"
+      - "127.0.0.1:8260:3000"
     environment:
       - PORT=3000
       - NODE_ENV=production
