@@ -14,10 +14,15 @@ export function ChatInput() {
     setError(null);
     try {
       await submit();
+      setValue("");
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Failed to send message. Is the Tambo API running?"
-      );
+      const message =
+        err instanceof Error
+          ? err.message
+          : typeof err === "string"
+            ? err
+            : "Failed to send message. Is the Tambo API running?";
+      setError(message);
     }
   };
 

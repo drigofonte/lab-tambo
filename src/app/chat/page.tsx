@@ -6,11 +6,21 @@ import { MessageThread } from "@/components/chat/message-thread";
 import { ChatInput } from "@/components/chat/chat-input";
 import { ChatErrorBoundary } from "@/components/chat/error-boundary";
 
+function getApiKey(): string {
+  const key = process.env.NEXT_PUBLIC_TAMBO_API_KEY;
+  if (!key) {
+    throw new Error(
+      "Missing NEXT_PUBLIC_TAMBO_API_KEY. Follow the setup guide in README.md to configure your Tambo API key."
+    );
+  }
+  return key;
+}
+
 export default function ChatPage() {
   return (
     <ChatErrorBoundary>
       <TamboProvider
-        apiKey={process.env.NEXT_PUBLIC_TAMBO_API_KEY!}
+        apiKey={getApiKey()}
         tamboUrl={process.env.NEXT_PUBLIC_TAMBO_API_URL}
         userKey="local-showcase-user"
         components={tamboComponents}
