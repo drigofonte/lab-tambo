@@ -1,0 +1,108 @@
+volumes:
+  tambo_postgres_data:
+  minio_data:
+
+services:
+  # MinIO S3-compatible storage
+  minio:
+    image: minio/minio:latest
+    container_name: tambo_minio
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    volumes:
+      - minio_data:/data
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/ready"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  # PostgreSQL Database
+  postgres:
+    image: postgres:17
+    container_name: tambo_postgres
+    restart: unless-stopped
+    env_file:
+      - ./docker.env
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-tambo}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      PGDATA: /var/lib/postgresql/data/pgdata
+    volumes:
+      - tambo_postgres_data:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:5433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-tambo}"]
+      interval: 8s
+      timeout: 5s
+      retries: 4
+      start_period: 20s
+
+  # Tambo API Service (NestJS)
+  api:
+    image: ghcr.io/tambo-ai/tambo-api-server:latest
+    container_name: tambo_api
+    env_file:
+      - ./docker.env
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "8261:3000"
+    environment:
+      - PORT=3000
+      - NODE_ENV=production
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-tambo}
+      - API_KEY_SECRET=${API_KEY_SECRET}
+      - PROVIDER_KEY_SECRET=${PROVIDER_KEY_SECRET}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-ollama}
+      - EXTRACTION_OPENAI_API_KEY=${EXTRACTION_OPENAI_API_KEY:-ollama}
+      - FALLBACK_OPENAI_API_KEY=${FALLBACK_OPENAI_API_KEY:-ollama}
+      - NEXTAUTH_SECRET=${NEXTAUTH_SECRET}
+      - NEXTAUTH_URL=${NEXTAUTH_URL:-http://localhost:8260}
+      - GITHUB_CLIENT_ID=${GITHUB_CLIENT_ID:-}
+      - GITHUB_CLIENT_SECRET=${GITHUB_CLIENT_SECRET:-}
+      - ALLOW_LOCAL_MCP_SERVERS=true
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+
+  # Tambo Web Dashboard (Next.js)
+  web:
+    image: ghcr.io/tambo-ai/tambo-web-server:latest
+    container_name: tambo_web
+    env_file:
+      - ./docker.env
+    ports:
+      - "8260:3000"
+    environment:
+      - PORT=3000
+      - NODE_ENV=production
+      - NEXT_PUBLIC_TAMBO_API_URL=${NEXT_PUBLIC_TAMBO_API_URL:-http://localhost:8261}
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-tambo}
+      - API_KEY_SECRET=${API_KEY_SECRET}
+      - PROVIDER_KEY_SECRET=${PROVIDER_KEY_SECRET}
+      - NEXTAUTH_SECRET=${NEXTAUTH_SECRET}
+      - NEXTAUTH_URL=${NEXTAUTH_URL:-http://localhost:8260}
+      - GITHUB_CLIENT_ID=${GITHUB_CLIENT_ID:-}
+      - GITHUB_CLIENT_SECRET=${GITHUB_CLIENT_SECRET:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+    restart: unless-stopped
