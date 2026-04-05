@@ -1,7 +1,33 @@
+"use client";
+
+import { TamboProvider } from "@tambo-ai/react";
+import { tamboComponents } from "@/lib/tambo";
+import { MessageThread } from "@/components/chat/message-thread";
+import { ChatInput } from "@/components/chat/chat-input";
+import { ChatErrorBoundary } from "@/components/chat/error-boundary";
+
 export default function ChatPage() {
   return (
-    <div className="flex flex-1 items-center justify-center">
-      <p className="text-zinc-500">Chat interface coming soon...</p>
-    </div>
+    <ChatErrorBoundary>
+      <TamboProvider
+        apiKey={process.env.NEXT_PUBLIC_TAMBO_API_KEY!}
+        tamboUrl={process.env.NEXT_PUBLIC_TAMBO_API_URL}
+        userKey="local-showcase-user"
+        components={tamboComponents}
+      >
+        <div className="flex flex-col h-screen bg-zinc-50 dark:bg-zinc-950">
+          <header className="border-b border-zinc-200 dark:border-zinc-800 px-6 py-3">
+            <h1 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">
+              Tambo Generative UI Showcase
+            </h1>
+            <p className="text-sm text-zinc-500">
+              Powered by local Ollama &middot; llama3.3:70b
+            </p>
+          </header>
+          <MessageThread />
+          <ChatInput />
+        </div>
+      </TamboProvider>
+    </ChatErrorBoundary>
   );
 }
